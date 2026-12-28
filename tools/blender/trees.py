@@ -34,4 +34,13 @@ for c, r in C:
         g = 2.399963 * i; z = 1 - 2 * (i + .5) / (17 if r > 1.5 else 11); d = Vector((math.cos(g) * math.sqrt(1 - z * z), math.sin(g) * math.sqrt(1 - z * z), z)); n = (d + Vector([random.uniform(-.5, .5) for _ in range(3)])).normalized(); s = n.cross(Vector((0, 0, 1)) if abs(n.z) < .9 else Vector((1, 0, 0))).normalized(); t = n.cross(s); w = r * random.uniform(.62, .82); m = c + d * r * .62
         L.append([[m + s * w * x + t * w * y for x in (-1, 1)] for y in (-1, 1)])
 O.append(cards('leaves', L, leaf, lambda v: (v - Vector((0, 0, 3.6))).normalized()))
-export(A[0], 'trees', {'pine': (P, (0, 0, 0)), 'oak': (O, (0, 0, 0))}); print('pine', sum(map(tris, P)), 'oak', sum(map(tris, O)))
+# aspen: a tall pale stem with a narrow crown of small leaf clumps
+W = mat('white', '#ded9c8', .9); N = [tube('trunk', [(0, 0, -.4), (.05, .03, 2.4), (-.04, .04, 5), (.03, 0, 8.2)], lambda t: .13 * (1 - t) + .02, W, 6)]; K = []
+for i in range(15):
+    t = i / 14; a = i * 2.4; r = (.95 * math.sin(math.pi * (.16 + .8 * t)) + .05) * random.uniform(.75, 1.15); e = Vector((math.cos(a) * r, math.sin(a) * r, 2.7 + t * 5.7)); w = .95 - .45 * t
+    if i % 2 == 0: N.append(tube('limb', [(0, 0, e.z - .7), tuple(e)], .025, W, 4))
+    for j in range(6):
+        g = 2.399963 * j + i; z = 1 - 2 * (j + .5) / 6; d = Vector((math.cos(g) * math.sqrt(1 - z * z), math.sin(g) * math.sqrt(1 - z * z), z)); n = (d + Vector([random.uniform(-.5, .5) for _ in range(3)])).normalized(); s = n.cross(Vector((0, 0, 1)) if abs(n.z) < .9 else Vector((1, 0, 0))).normalized(); q = n.cross(s); m = e + d * w * .45
+        K.append([[m + s * w * .72 * x + q * w * .72 * y for x in (-1, 1)] for y in (-1, 1)])
+N.append(cards('leaves', K, leaf, lambda v: (v - Vector((0, 0, 5.2))).normalized()))
+export(A[0], 'trees', {'pine': (P, (0, 0, 0)), 'oak': (O, (0, 0, 0)), 'aspen': (N, (0, 0, 0))}); print('pine', sum(map(tris, P)), 'oak', sum(map(tris, O)), 'aspen', sum(map(tris, N)))

@@ -26,6 +26,8 @@ Players connect directly to each other, so people in a room could see each other
 - Chase mode: a sprint boat, drift car, dirt bike and helicopter
 - A moon base with low gravity
 - A canyon touge where you can drive a drift car or film one with the drone
+- Cedar Mountain touge: 2.4 km of a real mountain road above Cedar City, Utah, at true scale, with spectators and three rivals to chase
+- A drift park, a tandem drift coach and replays
 - Easy, Angle and Acro flight modes
 - Keyboard, touch, gamepad, RC radio and steering wheel
 
@@ -102,6 +104,7 @@ Kinds: `start`, `gate`, `ring`, `tunnel`. Trees move out of the way by themselve
 | `path` | Closed loop of `[x, z]` points, or `[x, z, height]` in the air |
 | `speed`, `grip` | Top speed, and how hard it corners. Low grip slows it more in bends |
 | `lean`, `slip`, `nose` | Leaning into turns, sliding, and nose-down pitch at speed |
+| `open` | `true` makes the path a one-way run with a start and an end, instead of a loop |
 | `jumps` | Ramps, as fractions of the lap from 0 to 1 |
 | `offset` | Seconds behind the clock, so two cars can share one path in tandem |
 | `road` | `{ width, color }` paints a road under it |
@@ -118,14 +121,20 @@ See `addons/moon.js`, or `addons/touge.js` for terrain shaped around a road. A m
 a `height(x, z)` function, a `color(...)` function, and a `build(k)` function for buildings.
 Add `drive: { car: 'lead' }` to let people drive that vehicle on the map. It needs one vehicle there with a `road`.
 Its `build` gets `k.tint`, the player's colour, and its `update` gets `s.steer`, the front wheel angle.
-Add `drive: { car: 'lead' }` to let people drive that vehicle on the map. It needs one vehicle there with a `road`.
-Its `build` gets `k.tint`, the player's colour, and its `update` gets `s.steer`, the front wheel angle.
-Add `drive: { car: 'lead' }` to let people drive that vehicle on the map. It needs one vehicle there with a `road`.
-Its `build` gets `k.tint`, the player's colour, and its `update` gets `s.steer`, the front wheel angle.
-Add `drive: { car: 'lead' }` to let people drive that vehicle on the map. It needs one vehicle there with a `road`.
-Its `build` gets `k.tint`, the player's colour, and its `update` gets `s.steer`, the front wheel angle.
+For a big map, set `size` (metres across, 900 if left out) and `cells` (220 if left out), `pad: [x, z]` for the drone's start, and `far` for the land
+around it. `sky: 'clear'` is a blue daytime sky. `k.forest({ pine: { list, cols } })` draws thousands of trees and `k.meadow(pick)` grows grass around the camera.
+`addons/cedar-mountain.js` uses all of these.
+
+### Your own local road
+
+`tools/terrain` turns public survey data into a map. Set the road's OpenStreetMap number in `fetch.py`, run `fetch.py`, then `bake.py`.
+The data it uses covers the United States.
+
 `k.solidBox`, `k.solidCylinder` and `k.solidBall` make things you can hit.
 
 ## License
 
 MIT. See `LICENSE`.
+
+The Cedar Mountain terrain in `models/cedar-terrain.js` comes from the U.S. Geological Survey's 3DEP height data and USGS/NAIP aerial photos, which are
+public domain. Its road line is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License.
