@@ -38,9 +38,21 @@ and follow the README inside. This part is new and still needs testing on real W
 To rebuild the track after changing `addons/touge.js`, turn on "Lower graphics", reload, run `tools/assetto-corsa/export-scene.js` in the browser console,
 save the result as `scene.json`, then run `node tools/assetto-corsa/build.mjs scene.json assetto-corsa` and zip it.
 
+## Tandem drifting
+
+Pick **Quarry drift park** and chase Juno, Brick or Kite, or make a room and tandem with a friend.
+
+- A panel on the lead car shows your gap, angle and speed against theirs, when to brake, and how well you timed each switch.
+- The menu shows your drift style, how closely every driver matches it, and each corner side by side.
+- After a run, press **G** or tap the score to watch it back in 3D with notes on what to fix. **C** changes the camera, and one
+  of the views is a drone that films both cars by itself.
+- In a room, open the menu and tap **Drop in behind** to start a tandem with a friend.
+
+The scoring is plain maths on recorded car positions. It lives in `tandem.js`.
+
 ## Detailed models
 
-The car, quad and trees are built in Blender by the scripts in `tools/blender`, then saved to `models/` as small script
+The cars, drift park, quad and trees are built in Blender by the scripts in `tools/blender`, then saved to `models/` as small script
 files. To change one, edit its script and run, for example:
 
     blender -b --factory-startup -P tools/blender/car.py -- models/car.js preview-folder
