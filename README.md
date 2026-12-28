@@ -1,0 +1,77 @@
+# Headland FPV
+
+A drone simulator that runs in a browser. No build step: open `index.html` in Chrome, Edge or Firefox.
+It needs an internet connection the first time, to load three.js and the fonts.
+
+Live racing works only on the shared claude.ai page. Everything else works from the file.
+
+## What's in it
+
+- Two gate-racing tracks with lap times and a ghost of your best lap
+- Chase mode: a sprint boat, drift car, dirt bike and helicopter
+- A moon base with low gravity
+- A canyon touge where you can drive a drift car or film one with the drone
+- Easy, Angle and Acro flight modes
+- Keyboard, touch, gamepad, RC radio and steering wheel
+
+## Make an add-on
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to send it in.
+
+Every vehicle and map outside the main island is a small file in `addons/`. To add one:
+
+1. Copy the closest file in `addons/` and rename it.
+2. Change the `id` (it must be unique), the `name` and whatever else you like.
+3. Add `<script src="addons/your-file.js"></script>` next to the others near the top of the script section in `index.html`.
+4. Reload. If your vehicle fails to load, the game shows its name and the error and keeps running.
+
+Distances are metres, speeds are metres per second. `x` is east, `z` is south, `y` is up. The launch pad is at `x 0, z 28`.
+
+### Track
+
+```js
+HEADLAND.push({
+  type: 'track', id: 'sprint', name: 'Short sprint', desc: 'Four quick gates.',
+  // [x, z, height above ground, kind]. The first must be 'start'. '' is a point to fly past, with no gate.
+  points: [[0, 10, 2.3, 'start'], [-30, -30, 2.3, 'gate'], [-70, 0, 6, 'ring'], [-40, 50, 2.3, 'gate'], [-8, 55, 3, '']]
+});
+```
+
+Kinds: `start`, `gate`, `ring`, `tunnel`. Trees move out of the way by themselves.
+
+### Vehicle
+
+| Field | What it does |
+| --- | --- |
+| `map` | Where it lives: `headland` (default), `moon`, or the id of your map |
+| `surface` | Leave out for ground, or `'water'` or `'air'` |
+| `path` | Closed loop of `[x, z]` points, or `[x, z, height]` in the air |
+| `speed`, `grip` | Top speed, and how hard it corners. Low grip slows it more in bends |
+| `lean`, `slip`, `nose` | Leaning into turns, sliding, and nose-down pitch at speed |
+| `jumps` | Ramps, as fractions of the lap from 0 to 1 |
+| `offset` | Seconds behind the clock, so two cars can share one path in tandem |
+| `road` | `{ width, color }` paints a road under it |
+| `hit` | Solid spheres, `[x, y, z, radius]` |
+| `trail` | Spray, smoke or dust. Add `slip: true` to show it only when sliding |
+| `build(k)` | Draw it with `k.box`, `k.cyl`, `k.ball` or `k.add`. The front faces `-z` and the ground is `y 0` |
+| `update(parts, s)` | Every frame. `parts` is what `build` returned. `s` has `t`, `dt`, `speed`, `turn`, `air` |
+
+Vehicles run off the clock, so everyone in a session sees them in the same place.
+
+### Map
+
+See `addons/moon.js`, or `addons/touge.js` for terrain shaped around a road. A map sets `gravity`, `air` (0 or 1), `sky` (`'day'` or `'space'`), `fog`, `sun`, `ambient`,
+a `height(x, z)` function, a `color(...)` function, and a `build(k)` function for buildings.
+Add `drive: { car: 'lead' }` to let people drive that vehicle on the map. It needs one vehicle there with a `road`.
+Its `build` gets `k.tint`, the player's colour, and its `update` gets `s.steer`, the front wheel angle.
+Add `drive: { car: 'lead' }` to let people drive that vehicle on the map. It needs one vehicle there with a `road`.
+Its `build` gets `k.tint`, the player's colour, and its `update` gets `s.steer`, the front wheel angle.
+Add `drive: { car: 'lead' }` to let people drive that vehicle on the map. It needs one vehicle there with a `road`.
+Its `build` gets `k.tint`, the player's colour, and its `update` gets `s.steer`, the front wheel angle.
+Add `drive: { car: 'lead' }` to let people drive that vehicle on the map. It needs one vehicle there with a `road`.
+Its `build` gets `k.tint`, the player's colour, and its `update` gets `s.steer`, the front wheel angle.
+`k.solidBox`, `k.solidCylinder` and `k.solidBall` make things you can hit.
+
+## License
+
+MIT. See `LICENSE`.
