@@ -1,6 +1,8 @@
 # Headland FPV
 
-A drone simulator that runs in a browser. No build step: open `index.html` in Chrome, Edge or Firefox.
+**[Play it in your browser](https://mtnxmedia-hash.github.io/headland-fpv/)**
+
+A drone simulator that runs in a browser. To run your own copy, open `index.html` in Chrome, Edge or Firefox. There is no build step.
 It needs an internet connection the first time, to load three.js and the fonts.
 
 Live racing works only on the shared claude.ai page. Everything else works from the file.
