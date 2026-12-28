@@ -85,9 +85,10 @@ li b{width:14px;height:14px;flex:none}li span{flex:1;overflow:hidden;text-overfl
 #res{position:fixed;z-index:4;top:14px;left:50%;transform:translateX(-50%);width:min(340px,calc(100% - 32px));max-height:calc(100% - 28px);overflow:auto;background:var(--deep);padding:16px}
 #res div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tag{position:absolute!important;left:0;top:0;font-size:14px}.tag span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap}
+#swap{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:72px;min-height:52px;border:0;padding:0 18px;background:var(--hot);color:#230008;font-weight:700;display:none;touch-action:manipulation;white-space:nowrap}.touch.fly:not(.drive) #swap.need{display:block}
 #hb{position:fixed;z-index:4;right:178px;bottom:78px;width:80px;height:64px;border:0;background:#0c3134cc;display:none;touch-action:none;font-size:14px}#hb.on{background:var(--hot);color:#230008}
 .touch.fly.drive #hb{display:block}.ondrive{display:none}.drive .ondrive{display:grid}.drive p.ondrive{display:block}.drive .nodrive{display:none}
-@media(orientation:portrait){#hb{right:16px;bottom:330px}}
+@media(orientation:portrait){#hb{right:16px;bottom:330px}#swap{bottom:270px}}
 #err{position:fixed;inset:auto 0 0 0;background:#fff;color:#111;padding:14px;z-index:9}#err:empty{display:none}
 @media(max-width:560px){#osd{font-size:14px}#menu{padding:20px 16px}.stick{width:52px;height:52px}#sl{left:calc(50% - 58px)}#sr{left:calc(50% + 6px)}}
 </style></head><body>
@@ -98,7 +99,7 @@ li b{width:14px;height:14px;flex:none}li span{flex:1;overflow:hidden;text-overfl
  <div id="mark"><svg width="40" height="40" viewBox="-20 -20 40 40"><path id="mk" fill="none" stroke="#ff3d6e" stroke-width="4"/></svg><span id="md"></span></div>
 </div>
 <div class="stick" id="sl" hidden><i></i></div><div class="stick" id="sr" hidden><i></i></div>
-<button id="pause">Menu</button><button id="rst">Reset</button><button id="hb">Hand-brake</button>
+<button id="pause">Menu</button><button id="rst">Reset</button><button id="swap">New battery</button><button id="hb">Hand-brake</button>
 <div id="menu">
  <h1>Headland FPV</h1>
  <p>Fly a racing quad around a headland at golden hour. Beat your own ghost, chase a boat, or drift a car down the canyon.</p>
@@ -129,7 +130,7 @@ li b{width:14px;height:14px;flex:none}li span{flex:1;overflow:hidden;text-overfl
   <dt>W / S</dt><dd>gas, then brake and reverse</dd><dt>A / D</dt><dd>steer (arrow keys work too)</dd><dt>Space</dt><dd>handbrake, to start a drift</dd><dt>R</dt><dd>back on the road</dd><dt>T</dt><dd>back to the start</dd><dt>V</dt><dd>next car to follow</dd><dt>C</dt><dd>chase, bonnet or high view</dd></dl><dl class="nodrive">
   <dt>W / S</dt><dd>throttle up, down</dd><dt>A / D</dt><dd>turn left, right</dd><dt>Arrows</dt><dd>lean forward, back, left, right</dd>
   <dt>Shift</dt><dd>full stick, for flips and rolls</dd>
-  <dt>R</dt><dd>back to the last gate</dd><dt>T</dt><dd>start over from the pad</dd>
+  <dt>R</dt><dd>back to the last gate</dd><dt>T</dt><dd>start over from the pad</dd><dt>B</dt><dd>new battery, once it runs low</dd>
   <dt>F</dt><dd>next flight mode</dd><dt>V</dt><dd>next thing to chase</dd><dt>C</dt><dd>goggles, chase or pilot view</dd><dt>[ ]</dt><dd>camera tilt</dd><dt>M</dt><dd>sound on, off</dd><dt>Esc</dt><dd>this menu</dd></dl></details>
  <details id="pad"><summary>RC radio, gamepad or steering wheel</summary>
   <p class="ondrive" style="font-size:14px">Gamepad: left stick steers, right trigger is gas, left trigger is brake, A is handbrake. Wheel: press Detect for each pedal, and any wheel button is the handbrake.</p>
@@ -479,6 +480,7 @@ const crash=m=>{st.crash=.001;say(m,1.7);clack(12)};
 const place=(p,yaw)=>{st.p.copy(p);st.v.set(0,0,0);st.w.set(0,0,0);st.q.setFromAxisAngle(UP,yaw);st.m=0;st.alt=null;st.crash=0;st.flip=0;st.wash=0;kThr=0;race.ar=race.ap=0;prev.copy(p);if(TRACKS[S.track].gates&&st.used>=.98)st.used=.6};
 const prev=V();
 const restart=()=>{race.next=0;race.on=false;race.t=0;race.laps=0;race.splits=[];race.rec=[];race.gate=-1;race.score=0;race.gp=0;race.last=null;st.used=0;place(PAD.clone().setY(PAD.y+.09),0);paintGates();loadBest();if(tgt){chaseS.best=store.get('chase.'+tgt.id,0);chaseS.streak=0;chaseS.off=9;hold=2.2}else{hold=0;if(msgT>0)say('',.01)}if(riding())startCar()};
+const swapBat=()=>{if(!flying||riding()||!S.batt||st.used<.5)return;st.used=0;$('swap').classList.remove('need');say('Fresh battery',1.2);beep(990)};
 const respawn=()=>{if(riding()){if(tgt?.P)startCar();else putCar(car.i,0,true);return}if(tgt){const u=st.used;hold=1.6;st.used=u>.95?0:u;st.crash=0;return}const G=TRACKS[S.track].gates;if(!G||race.gate<0){if(!G)st.used=0;const sc=race.score;place(PAD.clone().setY(PAD.y+.09),0);race.score=sc;return}
  const g=G[race.gate],p=g.pos.clone().addScaledVector(g.dir,g.type=='tunnel'?11.5:2.2);for(let i=0;i<120&&!collide(p,.16).length;i++)p.y-=.1;p.y+=.12;const n=G[race.next].pos,d=g.type=='tunnel'||g.inside?g.dir:n.clone().sub(p);place(p,Math.atan2(-d.x,-d.z))};
 let best=null;const loadBest=()=>{best=store.get('best.'+S.track,null)};
@@ -547,7 +549,8 @@ const osd=dt=>{if(msgT>0&&(msgT-=dt)<=0)$('msg').textContent='';
  put('tr',`${MODES[S.mode][0].toUpperCase()}\n${G?`GATE ${race.next+1}/${G.length}\n`:''}${gpad&&padUsed?'RADIO':touch.on?'TOUCH':'KEYS'}`);
  put('bl',`${st.volt.toFixed(1)}V  ${cell.toFixed(2)}/cell\nTHR ${Math.round(st.m*100)}%`);
  put('br',`${Math.round(st.v.length()*3.6)} km/h\nALT ${agl.toFixed(1)} m\nHOME ${Math.round(home)} m`);
- if(msgT<=0){const m=S.batt&&st.used>.8?(st.used>.97?'Battery empty. Press T for a fresh pack':'Low battery'):st.ground&&!race.on&&st.m<.12?(document.body.classList.contains('touch')?'Push the left stick up to take off':gpad&&padUsed?'Raise throttle to take off':'Hold W to take off'):'';put('msg',m);$('msg')._s=m}else $('msg')._s=null;
+ $('swap').classList.toggle('need',S.batt&&st.used>.8);
+ if(msgT<=0){const m=S.batt&&st.used>.8?(st.used>.97?'Battery empty':'Low battery')+(document.body.classList.contains('touch')?'\nTap New battery':'\nPress B for a new battery'):st.ground&&!race.on&&st.m<.12?(document.body.classList.contains('touch')?'Push the left stick up to take off':gpad&&padUsed?'Raise throttle to take off':'Hold W to take off'):'';put('msg',m);$('msg')._s=m}else $('msg')._s=null;
  }
  $('cross').style.visibility=view||riding()?'hidden':'visible';
  const mk=$('mark');const g=G?G[race.next]:tgt;if(!g||g==tgt&&riding()&&net.race||st.crash){mk.style.display='none'}else{mk.style.display='';const q=toScreen(g.pos),back=q.back;let x=q.x,y=q.y;
@@ -785,10 +788,10 @@ const goFull=()=>{if(COARSE&&!document.fullscreenElement){try{document.documentE
 const launch=()=>{audioOn();goFull();if(!started){restart();started=true;chase.copy(st.p)}flying=true;$('menu').hidden=true;$('osd').hidden=$('sl').hidden=$('sr').hidden=false;document.body.classList.add('fly');tell({fl:true});lobby();if(net.race?.fin)results();document.activeElement?.blur();window.focus()};
 const pause=()=>{flying=false;for(const k in K)K[k]=false;$('menu').hidden=false;$('osd').hidden=$('sl').hidden=$('sr').hidden=true;document.body.classList.remove('fly');$('res').hidden=true;tell({fl:false});lobby();goLabel();$('go').focus()};
 $('hb').onpointerdown=e=>{e.preventDefault();touch.on=true;touch.hb=true;$('hb').classList.add('on')};$('hb').onpointerup=$('hb').onpointercancel=$('hb').onpointerleave=()=>{touch.hb=false;$('hb').classList.remove('on')};
-$('go').onclick=launch;$('pause').onclick=pause;$('rst').onclick=()=>respawn();
+$('go').onclick=launch;$('pause').onclick=pause;$('rst').onclick=()=>respawn();$('swap').onclick=swapBat;
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;if(e.target.matches?.('input[type=text],#nm'))return;if(!flying){if(e.code=='Escape'&&started){e.preventDefault();launch()}return}
  if(/^(Arrow|Space|Key[WASDRTFCMV]|Bracket|Escape)/.test(e.code))e.preventDefault();K[e.code]=true;touch.on=false;if(e.repeat)return;
- if(e.code=='Escape')pause();if(e.code=='KeyR')respawn();if(e.code=='KeyT'){if(net.race&&!net.race.fin)say('Finish or leave the race first',1.4);else if(!net.race)restart()}
+ if(e.code=='Escape')pause();if(e.code=='KeyR')respawn();if(e.code=='KeyB')swapBat();if(e.code=='KeyT'){if(net.race&&!net.race.fin)say('Finish or leave the race first',1.4);else if(!net.race)restart()}
  if(e.code=='KeyV'){const L=[...local(),...(riding()?[]:pals())].map(v=>v.id).concat('none');if(net.race)return;if(L.length>1){S.target=L[(L.indexOf(S.target)+1)%L.length];save();const b=$('target-'+S.target);if(b)b.checked=true;moveVehicles(0);if(tgt)restart();else{if(riding())restart();say(riding()?'Just drive':'Just fly',1)}}}
  if(e.code=='KeyC'){view=(view+1)%3;say((riding()?['Chase view','Bonnet view','High view']:['Goggles','Chase view','Pilot view'])[view],1)}
  if(e.code=='KeyF'&&!riding()){const m=Object.keys(MODES);S.mode=m[(m.indexOf(S.mode)+1)%3];kThr=st.m;save();$('mode-'+S.mode).checked=true;change('mode');say(MODES[S.mode][0]+' mode',1.1)}
