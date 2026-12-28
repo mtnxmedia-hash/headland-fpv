@@ -5,6 +5,13 @@
 A drone simulator that runs in a browser. To run your own copy, open `index.html` in Chrome, Edge or Firefox. There is no build step.
 It needs an internet connection the first time, to load three.js and the fonts.
 
+## Use a drone controller
+
+Plug the radio in with USB (a phone may need a USB-C or OTG adapter), then choose "Set up my controller" in the menu
+and follow the prompts. It learns which stick is which, so any radio that acts as a USB joystick should work.
+On EdgeTX and OpenTX radios, choose USB Joystick when it asks. If the radio doesn't show up on a computer, Chrome and
+Edge also offer "Pick it from a list".
+
 ## Play live with friends
 
 In the menu, under "Race a friend live", one player makes a room and shares the code or link. Up to 8 can join.

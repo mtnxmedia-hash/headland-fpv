@@ -86,6 +86,7 @@ li b{width:14px;height:14px;flex:none}li span{flex:1;overflow:hidden;text-overfl
 #res div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tag{position:absolute!important;left:0;top:0;font-size:14px}.tag span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap}
 #swap{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:72px;min-height:52px;border:0;padding:0 18px;background:var(--hot);color:#230008;font-weight:700;display:none;touch-action:manipulation;white-space:nowrap}.touch.fly:not(.drive) #swap.need{display:block}
+.touch.pad #sl,.touch.pad #sr{visibility:hidden}#wz,#hidb,#wzc,#padgo{margin:0 0 10px}#wzp{font-weight:700;font-size:18px;min-height:1.4em}#wzp:empty{display:none}
 #hb{position:fixed;z-index:4;right:178px;bottom:78px;width:80px;height:64px;border:0;background:#0c3134cc;display:none;touch-action:none;font-size:14px}#hb.on{background:var(--hot);color:#230008}
 .touch.fly.drive #hb{display:block}.ondrive{display:none}.drive .ondrive{display:grid}.drive p.ondrive{display:block}.drive .nodrive{display:none}
 @media(orientation:portrait){#hb{right:16px;bottom:330px}#swap{bottom:270px}}
@@ -108,7 +109,7 @@ li b{width:14px;height:14px;flex:none}li span{flex:1;overflow:hidden;text-overfl
  <fieldset id="tgf"><legend>What to chase</legend><div class="opts" id="targets"></div></fieldset>
  <fieldset class="nodrive"><legend>Flight mode</legend><div class="opts" id="modes"></div><p id="hint"></p></fieldset>
  <fieldset class="nodrive"><legend>Quad</legend><div class="opts" id="quads"></div></fieldset>
- <button id="go" disabled>Loading the island</button>
+ <button id="go" disabled>Loading the island</button><button class="big" id="padgo" hidden>Controller found. Set it up</button>
  <section id="live"><h2>Race a friend live</h2>
   <p id="ls" role="status">Connecting. You can fly in the meantime.</p>
   <div id="net" hidden>
@@ -134,7 +135,11 @@ li b{width:14px;height:14px;flex:none}li span{flex:1;overflow:hidden;text-overfl
   <dt>F</dt><dd>next flight mode</dd><dt>V</dt><dd>next thing to chase</dd><dt>C</dt><dd>goggles, chase or pilot view</dd><dt>[ ]</dt><dd>camera tilt</dd><dt>M</dt><dd>sound on, off</dd><dt>Esc</dt><dd>this menu</dd></dl></details>
  <details id="pad"><summary>RC radio, gamepad or steering wheel</summary>
   <p class="ondrive" style="font-size:14px">Gamepad: left stick steers, right trigger is gas, left trigger is brake, A is handbrake. Wheel: press Detect for each pedal, and any wheel button is the handbrake.</p>
-  <p id="gp" style="font-size:14px">Plug in over USB and move a stick. Put an EdgeTX radio in USB joystick mode.</p>
+  <p id="gp" style="font-size:14px">Plug in over USB and move a stick. On an EdgeTX or OpenTX radio, choose USB Joystick when it asks.</p>
+  <p id="wzp" class="nodrive" role="status" aria-live="polite"></p>
+  <button class="big hot nodrive" id="wz">Set up my controller</button>
+  <button class="big nodrive" id="wzc" hidden>Cancel</button>
+  <button class="big" id="hidb" hidden>Radio not showing up? Pick it from a list</button>
   <div id="chs"></div>
   <label class="chk nodrive" for="spring">Throttle stick springs to centre<input type="checkbox" id="spring"></label></details>
  <details><summary>Rates and camera</summary><div id="sliders"></div></details>
@@ -404,18 +409,55 @@ const quad=makeQuad(false),ghostM=makeQuad(true);ghostM.scale.setScalar(2.2);
 const K={},inp={r:0,p:0,y:0,t:0,raw:0},touch={l:null,r:null},CH=['roll','pitch','throttle','yaw'];
 let kThr=0,gpad=null,gpBlocked=false;
 const DEF=std=>std?{roll:[2,0],pitch:[3,1],throttle:[1,1],yaw:[0,0]}:{roll:[0,0],pitch:[1,0],throttle:[2,0],yaw:[3,0]};
+// Every stick, slider and trigger a controller has, in one list. Phones report some radio channels as buttons.
+const src=g=>[...g.axes,...g.buttons.map(b=>b.value)],seenAt=new Map();let padSel='';
+const hid={pad:null};
+/* Backup for radios the browser doesn't treat as a gamepad: read the USB joystick data directly (Chrome and Edge on a computer). */
+const hidOpen=async d=>{if(!d.opened)await d.open();const F={},pad={id:'USB '+(d.productName||'controller'),connected:true,mapping:'',index:99,axes:[],buttons:[]};
+ for(const c of d.collections)for(const R of c.inputReports||[]){let bit=0;const f=F[R.reportId]||(F[R.reportId]=[]);for(const it of R.items)for(let k=0;k<it.reportCount;k++){const off=bit,n=it.reportSize;bit+=n;if(it.isConstant)continue;
+  const u=it.isRange?it.usageMinimum+k:it.usages?.[Math.min(k,it.usages.length-1)]??0,pg=u>>>16,id=u&65535;
+  if(n>=6&&n<=32&&(pg==1&&id>=0x30&&id<=0x38||pg==2)&&pad.axes.length<16){f.push([off,n,it.logicalMinimum,it.logicalMaximum,pad.axes.length]);pad.axes.push(0)}
+  else if(pg==9&&n==1&&pad.buttons.length<32){f.push([off,1,0,1,-1-pad.buttons.length]);pad.buttons.push({value:0,pressed:false})}}}
+ if(pad.axes.length<2){await d.close();throw new Error('none')}
+ d.oninputreport=e=>{for(const[o,n,lo,hi,i]of F[e.reportId]||[]){let v=0;for(let b=0;b<n;b++){const q=o+b;if(q>>3<e.data.byteLength&&e.data.getUint8(q>>3)>>(q&7)&1)v+=2**b}
+  if(lo<0&&v>=2**(n-1))v-=2**n;if(i<0)pad.buttons[-1-i]={value:v,pressed:!!v};else pad.axes[i]=hi>lo?clamp((v-lo)/(hi-lo)*2-1,-1,1):0}};
+ hid.dev=d;hid.pad=pad;padSel=pad.id;return pad};
 const readPad=()=>{let l=[];try{l=navigator.getGamepads?.()||[]}catch{gpBlocked=true}
- gpad=[...l].find(g=>g&&g.connected&&g.axes.length>=(riding()?1:4))||null;
+ l=[...l,hid.pad].filter(g=>g&&g.connected&&g.axes.length>=(riding()?1:2));
+ // with several plugged in, use the one whose sticks are being moved
+ if(!flying&&l.length>1)for(const g of l){const k=g.id+g.index,v=src(g),b=seenAt.get(k);if(!b)seenAt.set(k,v);else if(g.id!=padSel&&v.some((x,i)=>Math.abs(x-(b[i]??x))>.5)){padSel=g.id;seenAt.clear();break}}
+ const was=gpad;gpad=l.find(g=>g.id==padSel)||l[0]||null;if(was&&!gpad&&padUsed){padUsed=false;if(flying)say('Controller unplugged',2.5)}
  if(gpad&&S.map?.id!=gpad.id){const std=gpad.mapping=='standard';S.map={id:gpad.id,...DEF(std)};S.spring=std;$('spring').checked=std;save();drawCh()}
  if(gpad&&S.cmap?.id!=gpad.id){S.cmap={id:gpad.id,steer:[0,0],gas:[2,1],brake:[3,1]};save();drawCh()}
  return gpad};
-const ax=c=>{const m=(riding()?S.cmap:S.map)?.[c];return m&&gpad?clamp((gpad.axes[m[0]]||0)*(m[1]?-1:1),-1,1):0};
+const cal=()=>gpad&&S.cals?.[gpad.id]||null;
+const ax=c=>{if(!gpad)return 0;const k=!riding()&&cal();if(k){const m=k[c],v=src(gpad)[m.i]??m.c??m.lo;return clamp(c=='throttle'?(v-m.lo)/(m.hi-m.lo)*2-1:(v-m.c)/(m.e-m.c),-1,1)}
+ const m=(riding()?S.cmap:S.map)?.[c];return m?clamp((gpad.axes[m[0]]||0)*(m[1]?-1:1),-1,1):0};
+// a switch on the radio can reset the quad, so nobody has to reach for the keyboard or phone
+let swWas=true;const padSwitch=()=>{const w=cal()?.reset;if(!w)return;const v=src(gpad)[w.i]??w.c,on=Math.abs(v-w.e)<Math.abs(v-w.c);if(on&&!swWas)respawn();swWas=on};
+/* Guided setup: ask for one stick movement at a time and note which channel moved, which way and how far. */
+const WZ={rest:'Let go of both sticks.',up:'Push the throttle all the way up and hold it.',down:'Now pull the throttle all the way down and hold it.',yaw:'Hold the turn (yaw) stick fully right.',pitch:'Hold the lean stick fully forward.',roll:'Hold the lean stick fully right.',reset:'Last one: flip a switch or press a button to use for Reset. Or tap Skip.'},WO=Object.keys(WZ);
+let wz=null;
+const wzEnd=m=>{wz=null;put('wzp',m||'');$('wzc').hidden=true;$('wz').hidden=false};
+const wzSave=()=>{const c=wz.cal;S.cals={...S.cals,[gpad.id]:c};S.spring=c.spring;$('spring').checked=c.spring;swWas=true;save();drawCh();padUsed=true;wzEnd('All set. Move the sticks and check that the bars follow.')};
+const wzTick=()=>{if(!wz)return;if(!gpad||gpad.id!=wz.id)return wzEnd('The controller was unplugged. Plug it in and start again.');
+ const v=src(gpad),now=performance.now(),step=WO[wz.n];if(!wz.last||v.some((x,i)=>Math.abs(x-wz.last[i])>.03)){wz.last=v;wz.t=now}
+ const still=now-wz.t,next=()=>{wz.n++;wz.t=now;put('wzp',WZ[WO[wz.n]]);if(WO[wz.n]=='reset'){wz.rest=v;$('wzc').textContent='Skip'}};
+ const most=()=>{let b=-1,d=.25;v.forEach((x,i)=>{const e=Math.abs(x-wz.rest[i]);if(e>d&&!wz.used.includes(i)){d=e;b=i}});return b};
+ put('wzp',WZ[step]);
+ if(step=='rest'){if(still>1200){wz.rest=v;next()}}
+ else if(step=='up'){const i=most();if(i>=0&&still>500){wz.used.push(i);wz.cal.throttle={i,hi:v[i],lo:0};next()}}
+ else if(step=='down'){const T=wz.cal.throttle,x=v[T.i];
+  // a stick that sprang back to where it rested may just have been let go, so wait longer before believing it
+  if(Math.abs(x-T.hi)>.4&&still>(Math.abs(x-wz.rest[T.i])<.1?2200:600)){T.lo=x;next()}}
+ else if(step=='reset'){const i=most();if(i>=0){wz.cal.reset={i,c:wz.rest[i],e:v[i]};wzSave()}}
+ else{const i=most();if(i>=0&&still>450){wz.used.push(i);wz.cal[step]={i,c:wz.rest[i],e:v[i]};if(step=='yaw'){const T=wz.cal.throttle,t=(v[T.i]-T.lo)/(T.hi-T.lo);wz.cal.spring=t>.3&&t<.7}next()}}};
 let padUsed=false;
-const readInput=dt=>{readPad();
+const readInput=dt=>{readPad();if(gpad)padSwitch();
  if(gpad&&!padUsed&&CH.some(c=>c!='throttle'&&Math.abs(ax(c))>.25))padUsed=true;
  const anyKey=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>K[k]);if(anyKey)padUsed=false;
  const dz=v=>Math.abs(v)<.03?0:v;
- if(gpad&&padUsed){inp.r=dz(ax('roll'));inp.p=dz(ax('pitch'));inp.y=dz(ax('yaw'));inp.raw=dz(ax('throttle'));inp.t=S.spring?Math.max(0,inp.raw):(inp.raw+1)/2;return}
+ if(gpad&&padUsed){inp.r=dz(ax('roll'));inp.p=dz(ax('pitch'));inp.y=dz(ax('yaw'));inp.raw=dz(ax('throttle'));inp.t=(cal()?.spring??S.spring)?Math.max(0,inp.raw):(inp.raw+1)/2;return}
  if(touch.on){const l=touch.l||{x:0,y:0},r=touch.r||{x:0,y:0};inp.r=r.x;inp.p=r.y;inp.y=l.x;inp.raw=l.y;if(touch.l)kThr=(l.y+1)/2;inp.t=kThr;return}
  const f=S.mode=='easy'?1:K.ShiftLeft||K.ShiftRight?1:.5,ap=(k,a,b,m)=>{const g=((K[b]?1:0)-(K[a]?1:0))*m;inp[k]+=(g-inp[k])*(1-Math.exp(-dt*11))};
  ap('r','ArrowLeft','ArrowRight',f);ap('p','ArrowDown','ArrowUp',f);ap('y','KeyA','KeyD',S.mode=='easy'?.8:f);ap('raw','KeyS','KeyW',1);
@@ -549,8 +591,8 @@ const osd=dt=>{if(msgT>0&&(msgT-=dt)<=0)$('msg').textContent='';
  put('tr',`${MODES[S.mode][0].toUpperCase()}\n${G?`GATE ${race.next+1}/${G.length}\n`:''}${gpad&&padUsed?'RADIO':touch.on?'TOUCH':'KEYS'}`);
  put('bl',`${st.volt.toFixed(1)}V  ${cell.toFixed(2)}/cell\nTHR ${Math.round(st.m*100)}%`);
  put('br',`${Math.round(st.v.length()*3.6)} km/h\nALT ${agl.toFixed(1)} m\nHOME ${Math.round(home)} m`);
- $('swap').classList.toggle('need',S.batt&&st.used>.8);
- if(msgT<=0){const m=S.batt&&st.used>.8?(st.used>.97?'Battery empty':'Low battery')+(document.body.classList.contains('touch')?'\nTap New battery':'\nPress B for a new battery'):st.ground&&!race.on&&st.m<.12?(document.body.classList.contains('touch')?'Push the left stick up to take off':gpad&&padUsed?'Raise throttle to take off':'Hold W to take off'):'';put('msg',m);$('msg')._s=m}else $('msg')._s=null;
+ document.body.classList.toggle('pad',!!(gpad&&padUsed));$('swap').classList.toggle('need',S.batt&&st.used>.8);
+ if(msgT<=0){const m=S.batt&&st.used>.8?(st.used>.97?'Battery empty':'Low battery')+(document.body.classList.contains('touch')?'\nTap New battery':'\nPress B for a new battery'):st.ground&&!race.on&&st.m<.12?(gpad&&padUsed?'Raise throttle to take off':document.body.classList.contains('touch')?'Push the left stick up to take off':'Hold W to take off'):'';put('msg',m);$('msg')._s=m}else $('msg')._s=null;
  }
  $('cross').style.visibility=view||riding()?'hidden':'visible';
  const mk=$('mark');const g=G?G[race.next]:tgt;if(!g||g==tgt&&riding()&&net.race||st.crash){mk.style.display='none'}else{mk.style.display='';const q=toScreen(g.pos),back=q.back;let x=q.x,y=q.y;
@@ -758,7 +800,7 @@ const draw=dt=>{camera(dt);quad.visible=started&&view>0&&!riding();if(myCar){myC
  const c=started?st.p:cam.position,sn=150/2048;sun.target.position.set(Math.round(c.x/sn/8)*sn*8,Math.round(c.y),Math.round(c.z/sn/8)*sn*8);sun.position.copy(sun.target.position).addScaledVector(SUN,210);
  pm.uniforms.an.value=S.analog&&started&&!view?1:0;pm.uniforms.st.value=st.crash&&!view?clamp(1-st.crash,.15,.7):0;pm.uniforms.tm.value=performance.now()/1000%10;
  cam.updateMatrixWorld();R.setRenderTarget(RT);R.render(scene,cam);R.setRenderTarget(null);R.render(post,pcam)};
-const frame=n=>{requestAnimationFrame(frame);const dt=clamp((n-last)/1000,0,net.race?.12:.05);last=n;moveVehicles(dt);if(flying)advance(dt);else if(!$('menu').hidden&&$('pad').open)padUI();draw(dt);if(flying){osd(dt);share();drawMates();
+const frame=n=>{requestAnimationFrame(frame);const dt=clamp((n-last)/1000,0,net.race?.12:.05);last=n;moveVehicles(dt);if(flying)advance(dt);else if(!$('menu').hidden)padUI();draw(dt);if(flying){osd(dt);share();drawMates();
  // drop resolution a notch when the machine can't hold about 40 fps
  slow=lerp(slow,dt,.02);if(slow>.026&&resK>.5){resK*=.82;slow=.016;fine=0;resize()}
  // and win it back after 8 smooth seconds, at most three times
@@ -779,14 +821,21 @@ const showSl=()=>SL.forEach(([k,,,,,f])=>{$('s-'+k).value=S[k];$('o-'+k).textCon
 SL.forEach(([k])=>$('s-'+k).oninput=e=>{S[k]=+e.target.value;showSl();save()});showSl();
 for(const k of['spring','analog','ghost','batt','low']){$(k).checked=S[k];$(k).onchange=e=>{S[k]=e.target.checked;save();if(k=='low')resize()}}
 let learn=null;
+const wzStart=()=>{readPad();if(!gpad)return;learn=null;wz={n:0,id:gpad.id,used:[],cal:{},t:performance.now()};$('pad').open=true;$('wz').hidden=true;$('wzc').hidden=false;$('wzc').textContent='Cancel';put('wzp',WZ.rest);$('wzp').scrollIntoView({block:'center'})};
+$('wz').onclick=$('padgo').onclick=wzStart;$('wzc').onclick=()=>wz&&WO[wz.n]=='reset'?wzSave():wzEnd();
+if(navigator.hid){$('hidb').hidden=false;$('hidb').onclick=async()=>{try{const[d]=await navigator.hid.requestDevice({filters:[]});if(!d)return;await hidOpen(d);put('wzp','Connected. Now tap Set up my controller.')}catch(e){put('wzp',e.message=='none'?"That device doesn't share its stick positions over USB.":'Could not open that device. Close other apps that use it and try again.')}};
+ navigator.hid.addEventListener('disconnect',e=>{if(e.device==hid.dev)hid.pad=hid.dev=null})}
+// a phone would dim and lock while you fly with a radio, because nobody touches the screen
+let wake=null;const stayAwake=on=>{if(on)navigator.wakeLock?.request('screen').then(w=>{flying?wake=w:w.release()}).catch(()=>{});else{wake?.release().catch(()=>{});wake=null}};
 const drawCh=()=>{const C=riding()?['steer','gas','brake']:CH;$('chs').innerHTML=C.map(c=>`<div class="ch"><span>${c[0].toUpperCase()+c.slice(1)}</span><i><b id="b-${c}"></b></i><button id="d-${c}">Detect</button><label for="i-${c}"><input type="checkbox" id="i-${c}"${(riding()?S.cmap:S.map)?.[c]?.[1]?' checked':''}>Flip</label></div>`).join('');
- C.forEach(c=>{$('d-'+c).onclick=()=>{if(gpad)learn={c,a:[...gpad.axes]}};$('i-'+c).onchange=e=>{const m=riding()?S.cmap:S.map;if(m){m[c][1]=e.target.checked?1:0;save()}}})};
-const padUI=()=>{readPad();put('gp',gpBlocked?'This viewer blocks controllers. Open the game file directly in Chrome to use your radio.':!gpad?'Plug in over USB and move a stick. Put an EdgeTX radio in USB joystick mode.':learn?`Move ${learn.c} to one end`:gpad.id);
- if(gpad&&learn){const d=gpad.axes.map((v,i)=>Math.abs(v-learn.a[i])),m=d.indexOf(Math.max(...d));if(d[m]>.6){const M=riding()?S.cmap:S.map;M[learn.c][0]=m;if(learn.c=='gas'||learn.c=='brake')M[learn.c][1]=gpad.axes[m]<learn.a[m]?1:0;save();learn=null;drawCh()}}
+ C.forEach(c=>{$('d-'+c).onclick=()=>{if(gpad)learn={c,a:[...gpad.axes]}};$('i-'+c).onchange=e=>{const m=riding()?S.cmap:S.map;if(m){if(!riding()&&cal()){delete S.cals[gpad.id]}m[c][1]=e.target.checked?1:0;save()}}})};
+const padUI=()=>{readPad();wzTick();$('padgo').hidden=!(gpad&&!wz&&!cal()&&!riding()&&gpad.mapping!='standard');$('wz').disabled=!gpad;
+ put('gp',gpBlocked?'This viewer blocks controllers. Open the game file directly in Chrome to use your radio.':!gpad?'Plug your controller in with USB, then move a stick or flip a switch. On an EdgeTX or OpenTX radio, choose USB Joystick when it asks.':learn?`Move ${learn.c} to one end`:gpad.id);
+ if(gpad&&learn){const d=gpad.axes.map((v,i)=>Math.abs(v-learn.a[i])),m=d.indexOf(Math.max(...d));if(d[m]>.6){const M=riding()?S.cmap:S.map;if(!riding()&&cal())delete S.cals[gpad.id];M[learn.c][0]=m;if(learn.c=='gas'||learn.c=='brake')M[learn.c][1]=gpad.axes[m]<learn.a[m]?1:0;save();learn=null;drawCh()}}
  (riding()?['steer','gas','brake']:CH).forEach(c=>{if($('b-'+c))$('b-'+c).style.left=(ax(c)+1)*50+'%'})};
 const goFull=()=>{if(COARSE&&!document.fullscreenElement){try{document.documentElement.requestFullscreen?.()?.then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})}catch{}}};
-const launch=()=>{audioOn();goFull();if(!started){restart();started=true;chase.copy(st.p)}flying=true;$('menu').hidden=true;$('osd').hidden=$('sl').hidden=$('sr').hidden=false;document.body.classList.add('fly');tell({fl:true});lobby();if(net.race?.fin)results();document.activeElement?.blur();window.focus()};
-const pause=()=>{flying=false;for(const k in K)K[k]=false;$('menu').hidden=false;$('osd').hidden=$('sl').hidden=$('sr').hidden=true;document.body.classList.remove('fly');$('res').hidden=true;tell({fl:false});lobby();goLabel();$('go').focus()};
+const launch=()=>{audioOn();goFull();if(!started){restart();started=true;chase.copy(st.p)}flying=true;stayAwake(true);$('menu').hidden=true;$('osd').hidden=$('sl').hidden=$('sr').hidden=false;document.body.classList.add('fly');tell({fl:true});lobby();if(net.race?.fin)results();document.activeElement?.blur();window.focus()};
+const pause=()=>{flying=false;stayAwake(false);for(const k in K)K[k]=false;$('menu').hidden=false;$('osd').hidden=$('sl').hidden=$('sr').hidden=true;document.body.classList.remove('fly');$('res').hidden=true;tell({fl:false});lobby();goLabel();$('go').focus()};
 $('hb').onpointerdown=e=>{e.preventDefault();touch.on=true;touch.hb=true;$('hb').classList.add('on')};$('hb').onpointerup=$('hb').onpointercancel=$('hb').onpointerleave=()=>{touch.hb=false;$('hb').classList.remove('on')};
 $('go').onclick=launch;$('pause').onclick=pause;$('rst').onclick=()=>respawn();$('swap').onclick=swapBat;
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;if(e.target.matches?.('input[type=text],#nm'))return;if(!flying){if(e.code=='Escape'&&started){e.preventDefault();launch()}return}
@@ -803,7 +852,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&flying)pau
 if(!Object.hasOwn(TRACKS,S.track))S.track='meadow';
 drawTracks();radios('modes',MODES,'mode',t=>t[0]);radios('quads',QUADS,'quad',t=>t.n);drawCh();change('mode');change('track');resize();
 $('go').disabled=false;goLabel();
-window.sim={TU,car,stepCar,putCar,startCar,roadV,riding,pals,driveTick,VEH,worlds,enter,moveVehicles,clearOf,chaseS,tgt:()=>tgt,net,standing,S,st,race,inp,TRACKS,QUADS,step,place,collide,gateCheck,prev,restart,respawn,ground,buildGates,launch,pause,draw,osd,DT,PAD,V,loadBest,heading,setView:v=>view=v,info:()=>R.info.render};
+window.sim={TU,car,stepCar,putCar,startCar,roadV,riding,pals,driveTick,VEH,worlds,enter,moveVehicles,clearOf,chaseS,tgt:()=>tgt,net,standing,S,st,race,inp,TRACKS,QUADS,step,place,collide,gateCheck,prev,restart,respawn,ground,buildGates,launch,pause,draw,osd,DT,PAD,V,loadBest,heading,setView:v=>view=v,info:()=>R.info.render,ax,hidOpen,wz:()=>wz,pad:()=>gpad};
 requestAnimationFrame(frame);
 }
 </script></body></html>
