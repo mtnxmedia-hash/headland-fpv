@@ -29,6 +29,15 @@ Players connect directly to each other, so people in a room could see each other
 - Easy, Angle and Acro flight modes
 - Keyboard, touch, gamepad, RC radio and steering wheel
 
+## Drive with Assetto Corsa
+
+Someone with the original Assetto Corsa on Windows can drive the canyon touge there while friends in the same room
+chase and film the car by drone. [Download the track and link](https://mtnxmedia-hash.github.io/headland-fpv/assetto-corsa/headland-assetto-corsa.zip)
+and follow the README inside. This part is new and still needs testing on real Windows PCs, so please report how it goes.
+
+To rebuild the track after changing `addons/touge.js`, run `tools/assetto-corsa/export-scene.js` in the browser console,
+save the result as `scene.json`, then run `node tools/assetto-corsa/build.mjs scene.json assetto-corsa` and zip it.
+
 ## Make an add-on
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to send it in.

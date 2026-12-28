@@ -75,7 +75,7 @@ input{user-select:text;-webkit-user-select:text}
 #live p{font-size:15px;margin:0 0 12px}
 #live .opts label,#nm{background:var(--deep)}#live .opts label:has(:checked){background:var(--ink)}
 #nm{width:100%;border:0;min-height:46px;padding:0 12px;margin:4px 0 12px;font-size:16px}
-#net[hidden],#inr[hidden]{display:none}#net form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}#net form .big{margin:0;padding:0 18px}#code{width:100%;border:0;min-height:50px;padding:0 12px;background:var(--deep);font:700 18px "B612 Mono",monospace;text-transform:uppercase}
+#net[hidden],#inr[hidden]{display:none}#net form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}#acd a{color:inherit}#net form .big{margin:0;padding:0 18px}#code{width:100%;border:0;min-height:50px;padding:0 12px;background:var(--deep);font:700 18px "B612 Mono",monospace;text-transform:uppercase}
 #inr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-bottom:12px}#inr strong{font:700 22px "B612 Mono",monospace}#inr .big{margin:0;padding:0 12px;width:auto;font-size:15px}#live small{display:block;font-size:14px;line-height:1.4;color:var(--dim);margin-top:10px}
 #live ul,#res ol{list-style:none;margin:12px 0;padding:0}
 #live li,#res li{display:flex;gap:10px;align-items:center;min-height:36px}
@@ -118,6 +118,9 @@ li b{width:14px;height:14px;flex:none}li span{flex:1;overflow:hidden;text-overfl
    <small>Players connect straight to each other, so others in the room could see your IP address. Only share codes with people you trust.</small>
   </div>
   <div id="inr" hidden><strong id="rc"></strong><button class="big" id="cplink">Copy link</button><button class="big" id="lvroom">Leave room</button></div>
+  <details id="acd"><summary>Drive with Assetto Corsa</summary>
+   <p id="acs" role="status" aria-live="polite" style="font-size:14px">Drive in Assetto Corsa on this PC while friends in your room film you. Get the <a href="https://mtnxmedia-hash.github.io/headland-fpv/assetto-corsa/headland-assetto-corsa.zip">free track and link</a> and follow its README, then start Headland Link and connect.</p>
+   <button class="big" id="acb">Connect to Assetto Corsa</button></details>
   <div id="lob" hidden>
    <label for="nm">Your name</label><input id="nm" maxlength="14" autocomplete="off" placeholder="Pilot">
    <fieldset style="margin:0"><legend>Laps</legend><div class="opts" id="lapsel"></div></fieldset>
@@ -730,7 +733,7 @@ const drawMates=()=>{let sig='';for(const p of people()){const q=net.mates.get(p
    if(Math.abs(sl)>.2&&sv>6&&Math.random()<.45)smoke(L.pos,q.m.quaternion,L.vel,false)}
   const w=toScreen(_b.copy(q.m.position).setY(q.m.position.y+(isCar?1.9:.35)));if(w.back||Math.abs(w.x)>.5||Math.abs(w.y)>.5)q.tag.style.display='none';else{q.tag.style.transform=`translate(${(w.x+.5)*VW}px,${(.5-w.y)*VH}px)`;const d=Math.round(q.m.position.distanceTo(st.p)),n=clean(p.presence.n)+' '+d+' m';if(q.sp.textContent!=n)q.sp.textContent=n}}
  if(sig!=net.sig){net.sig=sig;drawTargets()}};
-const share=()=>{const n=performance.now();if(!net.room||n-net.sent<48)return;net.sent=n;const f=v=>Math.round(v*1000)/1000,p=st.p,q=st.q,v=st.v;
+const share=()=>{const n=performance.now();if(!net.room||ACL.live||n-net.sent<48)return;net.sent=n;const f=v=>Math.round(v*1000)/1000,p=st.p,q=st.q,v=st.v;
  const o={s:[Math.round(n),f(p.x),f(p.y),f(p.z),f(q.x),f(q.y),f(q.z),f(q.w),f(v.x),f(v.y),f(v.z)]};if(net.race)o.g=[race.gp||0,Math.round(riding()?togo():TRACKS[S.track].gates[race.next].pos.distanceTo(p))];tell(o)};
 const count=()=>{const R=net.race;if(!R||R.live)return false;const left=R.go-performance.now();if(left<=0){R.live=true;say('Go',.8);beep(1320);return false}
  const n=Math.ceil(left/1000);if(n!=R.n){R.n=n;say(n>3?'Get ready':String(n),1.2);if(n<4)beep(660)}kThr=0;acc=0;return true};
@@ -741,6 +744,29 @@ $('rdy').onclick=()=>{audioOn();net.ready=!net.ready;if(net.ready)goFull();tell(
 $('start').onclick=()=>{const l=readyList();if(l.length<2||!okRace(S.track,S.ride))return lobby();audioOn();const m={id:Math.random().toString(36).slice(2)+Date.now().toString(36),trk:S.track,ride:S.ride,laps:S.laps,who:l.slice(0,8).map(p=>p.peer)};net.seen.add(m.id);tell({start:m});beginRace(m)};
 $('leave').onclick=endRace;$('shut').onclick=endRace;
 $('again').onclick=()=>{endRace();net.ready=true;tell({rdy:true,trk:S.track,laps:S.laps});pause();$('live').scrollIntoView()};
+/* ---------- Assetto Corsa ----------
+ Headland Link (assetto-corsa/ in the repo) runs on the driver's PC and sends the car's position here.
+ The Assetto Corsa track is built from this map in the same coordinates, so nothing has to be converted. */
+const ACL={ws:null,live:false,last:null,sent:0,q:new T.Quaternion(),v:V()},acSay=m=>put('acs',m);
+const acPose=(m,t)=>{const y=m.tyres,P=i=>V(y[i*3],y[i*3+1],y[i*3+2]),c=V(...m.pos),[a,b,d,e]=[0,1,2,3].map(P),mid=a.clone().add(b).add(d).add(e).multiplyScalar(.25),f=a.clone().add(b).sub(d).sub(e).multiplyScalar(.5),L=f.length(),p=V();
+ // the four tyre contact points give position and direction; in the air or on odd data, keep the last direction
+ if(mid.distanceTo(c)<3&&L>1.5&&L<5){p.copy(mid);f.normalize();const x=b.clone().add(e).sub(a).sub(d);x.addScaledVector(f,-x.dot(f)).normalize();const u=x.clone().cross(f);if(u.y>.2)ACL.q.setFromRotationMatrix(new T.Matrix4().makeBasis(x,u,f.clone().negate()))}else p.copy(c).setY(c.y-.45);
+ const g=worldId=='touge'?ground(p.x,p.z)+.1:p.y;if(Math.abs(g-p.y)<.8)p.y=g;
+ const l=ACL.last,dt=l?(t-l.t)/1000:0;if(l&&dt>0&&dt<.5&&l.p.distanceTo(p)<12)ACL.v.lerp(_a.copy(p).sub(l.p).divideScalar(dt),.5);else ACL.v.set(0,0,0);ACL.last={p,t};return p};
+const acOff=m=>{const was=ACL.live;ACL.live=false;ACL.last=null;if(was){tell({fl:flying,trk:S.track,ride:S.ride});lobby()}if(m)acSay(m)};
+const acStop=m=>{const w=ACL.ws;ACL.ws=null;if(w){w.onclose=w.onmessage=w.onerror=null;w.close()}acOff(m);$('acb').textContent='Connect to Assetto Corsa'};
+const acMsg=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m?.app!='headland-link')return;
+ if(m.status!==2)return acOff(m.status===3?'Assetto Corsa is paused.':m.status===1?'Assetto Corsa is showing a replay.':'Connected. Now start driving in Assetto Corsa.');
+ if(!/headland_touge/i.test(m.track))return acOff('You are on another track. Pick Headland Canyon Touge in Assetto Corsa.');
+ if(!Array.isArray(m.pos)||m.pos.length!=3||!Array.isArray(m.tyres)||m.tyres.length!=12||![...m.pos,...m.tyres].every(num))return;
+ if(!net.room)return acOff('Assetto Corsa is working. Join a room so your friends can see you.');
+ const t=performance.now();if(t-ACL.sent<38)return;ACL.sent=t;const p=acPose(m,t),q=ACL.q,v=ACL.v,f=x=>Math.round(x*1000)/1000;
+ if(!ACL.live){ACL.live=true;if(net.ready){net.ready=false;tell({rdy:false})}lobby()}
+ acSay('Live. Your friends can choose you under "What to chase" on Canyon touge. '+Math.round(v.length()*3.6)+' km/h');
+ tell({fl:true,trk:'touge',ride:'car',s:[Math.round(t),f(p.x),f(p.y),f(p.z),f(q.x),f(q.y),f(q.z),f(q.w),f(v.x),f(v.y),f(v.z)]})};
+$('acb').onclick=()=>{if(ACL.ws)return acStop('Disconnected.');if(flying)pause();acSay('Looking for Headland Link on this PC.');$('acb').textContent='Disconnect';let ok=false;
+ try{const w=ACL.ws=new WebSocket('ws://localhost:8787/');w.onopen=()=>{ok=true;acSay('Connected. Now start driving in Assetto Corsa.')};w.onmessage=acMsg;w.onclose=()=>acStop(ok?'Headland Link closed. Start it again, then connect.':'Headland Link is not running on this PC. Start it, then try again. If the browser asked for permission, choose Allow.')}catch{acStop('This page cannot reach Headland Link. Use the website version of the game.')}};
+
 const useRoom=(rm,none)=>{net.room=rm;net.sig=null;tell({n:clean(S.name),trk:S.track,laps:S.laps,rdy:false,fl:flying,ride:S.ride});rm.onPeers(hear,none);rm.onConnection(c=>{if(net.room!=rm)return;net.up=c;lobby()});lobby()};
 
 /* ---------- rooms by code, outside claude.ai ----------
@@ -754,16 +780,18 @@ const p2p=(code,hub,done,gone)=>{const peer=hub?new Peer(PRE+code):new Peer(),al
  const fire=()=>{build();const c={peers:snap,joined:[],left:[],updated:[]};L.forEach(f=>f(c))};
  const setUp=v=>{if(up!=v){up=v;C.forEach(f=>f(v))}};
  const end=why=>{if(dead)return;dead=true;clearInterval(tm);clearTimeout(to);all.clear();try{peer.destroy()}catch{}gone(why)};
- const room={code,peers:()=>snap,presence:async o=>{mineP={...mineP};for(const k in o)o[k]===null?delete mineP[k]:mineP[k]=o[k];dirty=true;build()},onPeers:f=>{L.push(f);queueMicrotask(()=>dead||f({peers:snap,joined:snap,left:[],updated:[]}))},onConnection:f=>{C.push(f);queueMicrotask(()=>dead||f(up))},leave:()=>end('')};
+ const room={code,peers:()=>snap,presence:async o=>{mineP={...mineP};for(const k in o)o[k]===null?delete mineP[k]:mineP[k]=o[k];dirty=true;build();soon()},onPeers:f=>{L.push(f);queueMicrotask(()=>dead||f({peers:snap,joined:snap,left:[],updated:[]}))},onConnection:f=>{C.push(f);queueMicrotask(()=>dead||f(up))},leave:()=>end('')};
  const ready=()=>{if(opened)return;opened=true;clearTimeout(to);build();done(room);setUp(true);fire()};
  const to=setTimeout(()=>end(hub?'Could not reach the connection service. Try again in a moment.':'Could not connect. Check the code, or try both being on the same Wi-Fi.'),20000);
- const tm=setInterval(()=>{const t=performance.now();if(!opened)return;
+ const pump=()=>{const t=performance.now();if(!opened||dead)return;
   if(hub)for(const[c,q]of con)if(t-q.at>8000){con.delete(c);all.delete(q.id);dirty=true;try{c.close()}catch{}fire()}
   if(!hub&&t-heard>9000)return end('Lost the connection to the room.');
   if(!dirty&&t-lastSend<1000)return;dirty=false;lastSend=t;
-  if(hub){const o={a0:mineP};for(const[id,p]of all)o[id]=p;for(const[c,q]of con)if(c.open&&(c.dataChannel?.bufferedAmount||0)<60000)c.send({you:q.id,all:o})}else for(const[c]of con)if(c.open&&(c.dataChannel?.bufferedAmount||0)<60000)c.send({p:mineP})},50);
+  if(hub){const o={a0:mineP};for(const[id,p]of all)o[id]=p;for(const[c,q]of con)if(c.open&&(c.dataChannel?.bufferedAmount||0)<60000)c.send({you:q.id,all:o})}else for(const[c]of con)if(c.open&&(c.dataChannel?.bufferedAmount||0)<60000)c.send({p:mineP})};const tm=setInterval(pump,50);
+ // browsers slow timers right down in a covered window, so then send as soon as there is something new
+ const soon=()=>{if(document.hidden&&performance.now()-lastSend>38)pump()};
  const wire=c=>{c.on('open',()=>{if(hub){if(con.size>=7){c.send({full:true});setTimeout(()=>c.close(),500);return}con.set(c,{id:'b'+(++n),at:performance.now()});dirty=true}else{con.set(c,{at:0});heard=performance.now();c.send({p:mineP})}});
-  c.on('data',m=>{if(dead||!m||typeof m!='object')return;if(hub){const q=con.get(c);if(!q)return;q.at=performance.now();if(okState(m.p)){all.set(q.id,m.p);dirty=true;fire()}}
+  c.on('data',m=>{if(dead||!m||typeof m!='object')return;if(hub){const q=con.get(c);if(!q)return;q.at=performance.now();if(okState(m.p)){all.set(q.id,m.p);dirty=true;fire();soon()}}
    else{heard=performance.now();if(m.full)return end('That room is full.');if(typeof m.you!='string'||!/^b\d{1,4}$/.test(m.you)||!m.all||typeof m.all!='object')return;me=m.you;all.clear();for(const id of Object.keys(m.all).slice(0,8))if(/^(a0|b\d{1,4})$/.test(id)&&okState(m.all[id]))all.set(id,m.all[id]);opened?fire():ready()}});
   c.on('close',()=>{const q=con.get(c);con.delete(c);if(hub){if(q){all.delete(q.id);dirty=true;fire()}}else end('The room closed.')});c.on('error',()=>{})};
  peer.on('open',()=>{if(dead)return;if(hub)ready();else wire(peer.connect(PRE+code,{reliable:true,serialization:'json'}))});
@@ -852,7 +880,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&flying)pau
 if(!Object.hasOwn(TRACKS,S.track))S.track='meadow';
 drawTracks();radios('modes',MODES,'mode',t=>t[0]);radios('quads',QUADS,'quad',t=>t.n);drawCh();change('mode');change('track');resize();
 $('go').disabled=false;goLabel();
-window.sim={TU,car,stepCar,putCar,startCar,roadV,riding,pals,driveTick,VEH,worlds,enter,moveVehicles,clearOf,chaseS,tgt:()=>tgt,net,standing,S,st,race,inp,TRACKS,QUADS,step,place,collide,gateCheck,prev,restart,respawn,ground,buildGates,launch,pause,draw,osd,DT,PAD,V,loadBest,heading,setView:v=>view=v,info:()=>R.info.render,ax,hidOpen,wz:()=>wz,pad:()=>gpad};
+window.sim={TU,car,stepCar,putCar,startCar,roadV,riding,pals,driveTick,VEH,worlds,enter,moveVehicles,clearOf,chaseS,tgt:()=>tgt,net,standing,S,st,race,inp,TRACKS,QUADS,step,place,collide,gateCheck,prev,restart,respawn,ground,buildGates,launch,pause,draw,osd,DT,PAD,V,loadBest,heading,setView:v=>view=v,info:()=>R.info.render,ACL,acMsg,acPose,ax,hidOpen,wz:()=>wz,pad:()=>gpad};
 requestAnimationFrame(frame);
 }
 </script></body></html>
