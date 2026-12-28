@@ -5,7 +5,13 @@
 A drone simulator that runs in a browser. To run your own copy, open `index.html` in Chrome, Edge or Firefox. There is no build step.
 It needs an internet connection the first time, to load three.js and the fonts.
 
-Live racing works only on the shared claude.ai page. Everything else works from the file.
+## Play live with friends
+
+In the menu, under "Race a friend live", one player makes a room and shares the code or link. Up to 8 can join.
+It works on the hosted game and in a downloaded copy.
+
+Players connect directly to each other, so people in a room could see each other's IP address. The free public
+[PeerJS](https://peerjs.com) server introduces them, and may relay the connection if a direct one isn't possible.
 
 ## What's in it
 

@@ -75,6 +75,8 @@ input{user-select:text;-webkit-user-select:text}
 #live p{font-size:15px;margin:0 0 12px}
 #live .opts label,#nm{background:var(--deep)}#live .opts label:has(:checked){background:var(--ink)}
 #nm{width:100%;border:0;min-height:46px;padding:0 12px;margin:4px 0 12px;font-size:16px}
+#net[hidden],#inr[hidden]{display:none}#net form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}#net form .big{margin:0;padding:0 18px}#code{width:100%;border:0;min-height:50px;padding:0 12px;background:var(--deep);font:700 18px "B612 Mono",monospace;text-transform:uppercase}
+#inr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-bottom:12px}#inr strong{font:700 22px "B612 Mono",monospace}#inr .big{margin:0;padding:0 12px;width:auto;font-size:15px}#live small{display:block;font-size:14px;line-height:1.4;color:var(--dim);margin-top:10px}
 #live ul,#res ol{list-style:none;margin:12px 0;padding:0}
 #live li,#res li{display:flex;gap:10px;align-items:center;min-height:36px}
 li b{width:14px;height:14px;flex:none}li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li em{font:400 14px "B612 Mono",monospace}
@@ -108,6 +110,12 @@ li b{width:14px;height:14px;flex:none}li span{flex:1;overflow:hidden;text-overfl
  <button id="go" disabled>Loading the island</button>
  <section id="live"><h2>Race a friend live</h2>
   <p id="ls" role="status">Connecting. You can fly in the meantime.</p>
+  <div id="net" hidden>
+   <button class="big hot" id="mkroom">Make a room</button>
+   <form id="jf"><input id="code" aria-label="Room code" placeholder="Room code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="big">Join</button></form>
+   <small>Players connect straight to each other, so others in the room could see your IP address. Only share codes with people you trust.</small>
+  </div>
+  <div id="inr" hidden><strong id="rc"></strong><button class="big" id="cplink">Copy link</button><button class="big" id="lvroom">Leave room</button></div>
   <div id="lob" hidden>
    <label for="nm">Your name</label><input id="nm" maxlength="14" autocomplete="off" placeholder="Pilot">
    <fieldset style="margin:0"><legend>Laps</legend><div class="opts" id="lapsel"></div></fieldset>
@@ -657,7 +665,7 @@ const results=()=>{const R=net.race;if(!R?.fin)return;const l=standing();$('rl')
 const readyList=()=>people().filter(p=>p.sameTab?net.ready:p.presence.rdy===true);
 const lobby=()=>{if(!net.room)return;const all=people(),rl=readyList(),host=rl[0],me=mine();$('lob').hidden=false;
  const track=host?(host.sameTab?S.track:host.presence.trk):null,laps=host?(host.sameTab?S.laps:host.presence.laps):0,ok=okRace(track,host?.sameTab?S.ride:host?.presence.ride),T0=Object.hasOwn(TRACKS,track||'')?TRACKS[track]:null;
- put('ls',!net.up?'Reconnecting.':net.race?'Race in progress.':all.length<2?'You are the only one here. Your friend shows up below when they open the link.':rl.length<2?'Tap ready on both devices.':!ok?`${T0?.n||'That map'} can't be raced like this. `+(host.sameTab?'Pick':clean(host.presence.n)+' needs to pick')+' Meadow loop, Bando run, or a car on Canyon touge.':`${T0.n}${T0.gates?'':' in cars'}, ${laps} lap${laps==1?'':'s'}. `+(host.sameTab?'Start when you like.':'Waiting for '+clean(host.presence.n)+' to start.'));
+ put('ls',!net.up?'Reconnecting.':net.race?'Race in progress.':all.length<2?(net.room.code?'Room open. Send your friend the code or link.':'You are the only one here. Your friend shows up below when they open the link.'):rl.length<2?'Tap ready on both devices.':!ok?`${T0?.n||'That map'} can't be raced like this. `+(host.sameTab?'Pick':clean(host.presence.n)+' needs to pick')+' Meadow loop, Bando run, or a car on Canyon touge.':`${T0.n}${T0.gates?'':' in cars'}, ${laps} lap${laps==1?'':'s'}. `+(host.sameTab?'Start when you like.':'Waiting for '+clean(host.presence.n)+' to start.'));
  $('who').replaceChildren(...all.slice(0,8).map(p=>row(colOf(p.peer),clean(p.sameTab?S.name:p.presence.n)+(p.sameTab?' (you)':''),(p.sameTab?!!net.race:typeof p.presence.rid=='string')?'racing':rl.includes(p)?'ready':(p.sameTab?flying:p.presence.fl)?'flying':'in the menu')));
  $('rdy').hidden=!!net.race;$('rdy').textContent=net.ready?'Not ready':"I'm ready";$('leave').hidden=!net.race;
  $('start').hidden=!(host&&host.peer==me&&rl.length>1&&ok&&!net.race)};
@@ -688,9 +696,50 @@ $('rdy').onclick=()=>{audioOn();net.ready=!net.ready;if(net.ready)goFull();tell(
 $('start').onclick=()=>{const l=readyList();if(l.length<2||!okRace(S.track,S.ride))return lobby();audioOn();const m={id:Math.random().toString(36).slice(2)+Date.now().toString(36),trk:S.track,ride:S.ride,laps:S.laps,who:l.slice(0,8).map(p=>p.peer)};net.seen.add(m.id);tell({start:m});beginRace(m)};
 $('leave').onclick=endRace;$('shut').onclick=endRace;
 $('again').onclick=()=>{endRace();net.ready=true;tell({rdy:true,trk:S.track,laps:S.laps});pause();$('live').scrollIntoView()};
-(async()=>{let rm=null;try{rm=await window.claude?.use?.('room')}catch{}
- const none=()=>{net.room=null;net.up=false;$('lob').hidden=true;put('ls','Live racing is off in this view. It needs the shared page, opened by someone signed in to Claude who was invited by name. A public link is not enough.')};
- if(!rm)return none();net.room=rm;tell({n:clean(S.name),trk:S.track,laps:S.laps,rdy:false,fl:flying,ride:S.ride});rm.onPeers(hear,none);rm.onConnection(c=>{net.up=c;lobby()});lobby()})();
+const useRoom=(rm,none)=>{net.room=rm;net.sig=null;tell({n:clean(S.name),trk:S.track,laps:S.laps,rdy:false,fl:flying,ride:S.ride});rm.onPeers(hear,none);rm.onConnection(c=>{if(net.room!=rm)return;net.up=c;lobby()});lobby()};
+
+/* ---------- rooms by code, outside claude.ai ----------
+ The player who makes the room is the hub. Everyone sends the hub their state, and the hub passes the full list back.
+ PeerJS's free public server only introduces the browsers. It offers the same calls as the claude.ai room above. */
+const PJS='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',PSRI='sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR',PRE='headland-fpv-1-',SITE='https://mtnxmedia-hash.github.io/headland-fpv/',ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',CODE=/^[A-HJKMNP-Z2-9]{6}$/;
+const loadPeer=()=>window.Peer?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src=PJS;e.integrity=PSRI;e.crossOrigin='anonymous';e.onload=ok;e.onerror=()=>{e.remove();no(new Error('load'))};document.head.append(e)});
+const okState=o=>o&&typeof o=='object'&&!Array.isArray(o)&&JSON.stringify(o).length<3000;
+const p2p=(code,hub,done,gone)=>{const peer=hub?new Peer(PRE+code):new Peer(),all=new Map(),con=new Map(),L=[],C=[];let me=hub?'a0':null,mineP={},snap=[],up=false,n=0,dead=false,dirty=false,lastSend=0,heard=performance.now(),opened=false;
+ const build=()=>{const o=[];if(me)o.push({peer:me,by:null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:mineP});for(const[id,p]of all)if(id!=me)o.push({peer:id,by:null,isMe:false,sameTab:false,kind:'viewer',guest:true,presence:p});snap=o};
+ const fire=()=>{build();const c={peers:snap,joined:[],left:[],updated:[]};L.forEach(f=>f(c))};
+ const setUp=v=>{if(up!=v){up=v;C.forEach(f=>f(v))}};
+ const end=why=>{if(dead)return;dead=true;clearInterval(tm);clearTimeout(to);all.clear();try{peer.destroy()}catch{}gone(why)};
+ const room={code,peers:()=>snap,presence:async o=>{mineP={...mineP};for(const k in o)o[k]===null?delete mineP[k]:mineP[k]=o[k];dirty=true;build()},onPeers:f=>{L.push(f);queueMicrotask(()=>dead||f({peers:snap,joined:snap,left:[],updated:[]}))},onConnection:f=>{C.push(f);queueMicrotask(()=>dead||f(up))},leave:()=>end('')};
+ const ready=()=>{if(opened)return;opened=true;clearTimeout(to);build();done(room);setUp(true);fire()};
+ const to=setTimeout(()=>end(hub?'Could not reach the connection service. Try again in a moment.':'Could not connect. Check the code, or try both being on the same Wi-Fi.'),20000);
+ const tm=setInterval(()=>{const t=performance.now();if(!opened)return;
+  if(hub)for(const[c,q]of con)if(t-q.at>8000){con.delete(c);all.delete(q.id);dirty=true;try{c.close()}catch{}fire()}
+  if(!hub&&t-heard>9000)return end('Lost the connection to the room.');
+  if(!dirty&&t-lastSend<1000)return;dirty=false;lastSend=t;
+  if(hub){const o={a0:mineP};for(const[id,p]of all)o[id]=p;for(const[c,q]of con)if(c.open&&(c.dataChannel?.bufferedAmount||0)<60000)c.send({you:q.id,all:o})}else for(const[c]of con)if(c.open&&(c.dataChannel?.bufferedAmount||0)<60000)c.send({p:mineP})},50);
+ const wire=c=>{c.on('open',()=>{if(hub){if(con.size>=7){c.send({full:true});setTimeout(()=>c.close(),500);return}con.set(c,{id:'b'+(++n),at:performance.now()});dirty=true}else{con.set(c,{at:0});heard=performance.now();c.send({p:mineP})}});
+  c.on('data',m=>{if(dead||!m||typeof m!='object')return;if(hub){const q=con.get(c);if(!q)return;q.at=performance.now();if(okState(m.p)){all.set(q.id,m.p);dirty=true;fire()}}
+   else{heard=performance.now();if(m.full)return end('That room is full.');if(typeof m.you!='string'||!/^b\d{1,4}$/.test(m.you)||!m.all||typeof m.all!='object')return;me=m.you;all.clear();for(const id of Object.keys(m.all).slice(0,8))if(/^(a0|b\d{1,4})$/.test(id)&&okState(m.all[id]))all.set(id,m.all[id]);opened?fire():ready()}});
+  c.on('close',()=>{const q=con.get(c);con.delete(c);if(hub){if(q){all.delete(q.id);dirty=true;fire()}}else end('The room closed.')});c.on('error',()=>{})};
+ peer.on('open',()=>{if(dead)return;if(hub)ready();else wire(peer.connect(PRE+code,{reliable:true,serialization:'json'}))});
+ if(hub)peer.on('connection',wire);
+ // losing the introduction server doesn't matter to players already connected, but reconnect so others can still join
+ peer.on('disconnected',()=>{if(!dead&&opened&&hub)setTimeout(()=>{if(!dead&&!peer.destroyed&&peer.disconnected)peer.reconnect()},2500)});
+ peer.on('error',e=>{if(e.type=='peer-unavailable')end('No room with that code. Ask for a new one, and keep the page open on both devices.');else if(e.type=='unavailable-id')end(opened?'Lost the room.':'retry');else if(!opened)end('Could not reach the connection service. Try again in a moment.')});
+ return room};
+let pend=null;const idle=m=>{if(net.race)endRace();net.room=null;net.up=false;net.ready=false;pend=null;for(const q of net.mates.values()){q.car?.drop();scene.remove(q.m);q.tag.remove()}net.mates.clear();drawTargets();$('lob').hidden=$('inr').hidden=true;$('net').hidden=false;$('mkroom').disabled=false;put('ls',m||'Make a room and send your friend the code or link.')};
+const openRoom=async(code,hub)=>{if(pend||net.room)return;const tok=pend={};audioOn();$('mkroom').disabled=true;put('ls',hub?'Making a room.':'Joining '+code+'.');try{await loadPeer()}catch{return idle('Could not load the multiplayer part. Check your internet connection.')}
+ if(pend!=tok)return;p2p(code,hub,rm=>{$('net').hidden=true;$('inr').hidden=false;$('rc').textContent=code;useRoom(rm,()=>{})},why=>{if(why=='retry'){idle();makeRoom()}else idle(why)})};
+const makeRoom=()=>{const b=crypto.getRandomValues(new Uint8Array(6));openRoom([...b].map(x=>ABC[x%ABC.length]).join(''),true)};
+$('mkroom').onclick=makeRoom;$('jf').onsubmit=e=>{e.preventDefault();const c=$('code').value.trim().toUpperCase();if(!CODE.test(c)){put('ls','A room code is 6 letters and numbers.');return}openRoom(c,false)};
+$('lvroom').onclick=()=>net.room?.leave?.();
+$('cplink').onclick=async()=>{const u=(/^https?:$/.test(location.protocol)?location.href.split('#')[0]:SITE)+'#room-'+$('rc').textContent;try{await navigator.clipboard.writeText(u);$('cplink').textContent='Copied'}catch{put('ls',u)}setTimeout(()=>$('cplink').textContent='Copy link',1800)};
+addEventListener('pagehide',()=>net.room?.leave?.());
+(async()=>{await null; // let the rest of the script finish loading
+ if(!window.claude){idle();const m=/^#room-([a-z0-9]{6})$/i.exec(location.hash);if(m){$('code').value=m[1].toUpperCase();put('ls','Your friend sent you a room code. Tap Join to connect.');$('live').scrollIntoView()}return}
+ let rm=null;try{rm=await window.claude.use?.('room')}catch{}
+ const none=()=>{net.room=null;net.up=false;$('lob').hidden=true;put('ls','Live racing is off in this view. It needs the shared page, opened by someone signed in to Claude who was invited by name. You can also play live at '+SITE)};
+ rm?useRoom(rm,none):none()})();
 
 /* ---------- loop ---------- */
 let last=0,acc=0,hold0=9;const DT=1/240;
