@@ -35,6 +35,13 @@ Someone with the original Assetto Corsa on Windows can drive the canyon touge th
 chase and film the car by drone. [Download the track and link](https://mtnxmedia-hash.github.io/headland-fpv/assetto-corsa/headland-assetto-corsa.zip)
 and follow the README inside. This part is new and still needs testing on real Windows PCs, so please report how it goes.
 
+### Tandem coach inside Assetto Corsa
+
+The same coach as the drift park, running in the real game on any track: a panel on the lead car, who drifts like you, a run
+review and a drone camera. It needs Windows and Custom Shaders Patch.
+[Download the coach](https://mtnxmedia-hash.github.io/headland-fpv/assetto-corsa/headland-tandem-coach.zip) and follow the README inside.
+It passes its tests outside the game (`tools/assetto-corsa/coach/test.py`) but has not been run in the real game yet.
+
 To rebuild the track after changing `addons/touge.js`, turn on "Lower graphics", reload, run `tools/assetto-corsa/export-scene.js` in the browser console,
 save the result as `scene.json`, then run `node tools/assetto-corsa/build.mjs scene.json assetto-corsa` and zip it.
 
