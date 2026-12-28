@@ -50,19 +50,27 @@
       const tr = [], q = new T.Quaternion(), M = new T.Matrix4(); let g = 0;
       while (tr.length < 420 && g++ < 5000) { const x = k.rnd() * 760 - 380, z = k.rnd() * 760 - 380, d = near(x, z)[0]; if (d < 13 || k.noise(x * .02, z * .02) < .4 || Math.hypot(x, z - 28) < 12) continue; tr.push([x, k.ground(x, z), z, .8 + k.rnd() * .9]); }
       const inst = (geo, c, y, sx, sy) => { const m = new T.InstancedMesh(geo, new T.MeshStandardMaterial({ color: new T.Color(c).convertSRGBToLinear(), roughness: 1, flatShading: true }), tr.length); tr.forEach((t, i) => m.setMatrixAt(i, M.compose(new T.Vector3(t[0], t[1] + y * t[3], t[2]), q.setFromAxisAngle(up, t[0]), new T.Vector3(sx * t[3], sy * t[3], sx * t[3])))); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; k.group.add(m); };
+      if (!k.plant || !k.plant('pine', tr.map(t => [t[0], t[1], t[2], t[3] * .9]), ['#ffffff', '#dfe8d4', '#cfe0d2'])) {
       inst(new T.CylinderGeometry(.18, .28, 1, 6), '#5e4433', 1.2, 1, 3); inst(new T.ConeGeometry(1, 1, 7), '#33604a', 3, 1.9, 3.4); inst(new T.ConeGeometry(1, 1, 7), '#3f7355', 5, 1.3, 3);
+      }
       for (const [x, y, z, s] of tr) { k.solidCylinder(x, y, z, .25 * s, 6.4 * s); k.solidBall(x, y + 3 * s, z, 1.2 * s); }
       for (let i = 0; i < 90; i++) { const x = k.rnd() * 640 - 320, z = k.rnd() * 640 - 320, r = .6 + k.rnd() ** 2 * 3.4; if (near(x, z)[0] < 11 + r || Math.hypot(x, z - 28) < 12) continue; const y = k.ground(x, z) + r * .25; k.ball(r, '#a8583c', x, y, z, { detail: 0, rough: 1, rot: [x, z, 0] }); k.solidBall(x, y, z, r * .9); }
     }
   });
   const car = (id, name, offset, paint, trim) => HEADLAND.push({
     type: 'vehicle', id, name, map: 'touge', speed: 20, grip: 8.5, slip: .8, lean: -.08, offset,
-    road: offset ? null : { width: 10.5, color: '#4d4849' },
+    road: offset ? null : { width: 10.5, color: '#4d4849', lines: true },
     path: ROAD.map(p => [p[0], p[1]]),
     hit: [[0, .7, 1.1, 1], [0, .7, -1.1, 1]],
     trail: { color: '#f6efe8', size: 1.1, life: 1.4, rate: 26, up: 1, slip: true, at: [[.8, .25, 1.4], [-.8, .25, 1.4]] },
     build(k) {
       const w = [], body = k.tint || paint;
+      const H = k.model && k.model('car', { paint: body }); // the detailed Blender car, if the models loaded
+      if (H) {
+        k.group.add(H.body);
+        for (const x of [-.88, .88]) for (const z of [-1.4, 1.4]) { const g = new k.THREE.Group(), m = H.wheel.clone(); g.rotation.order = 'YXZ'; g.position.set(x, .34, z); g.front = z < 0; if (x < 0) m.rotation.y = Math.PI; g.add(m); k.group.add(g); w.push(g); }
+        return { w };
+      }
       k.box(1.84, .46, 4.4, body, 0, .54, 0); k.box(1.66, .14, 1.5, body, 0, .82, -1.35); k.box(1.66, .12, .8, body, 0, .84, 1.7);
       k.box(1.48, .46, 1.7, '#161c1e', 0, 1.04, .3); k.box(1.36, .08, 1.2, body, 0, 1.29, .35);
       for (const x of [-.97, .97]) for (const z of [-1.4, 1.4]) k.box(.16, .36, 1, trim, x, .62, z);

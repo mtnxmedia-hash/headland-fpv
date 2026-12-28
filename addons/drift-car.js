@@ -8,6 +8,12 @@ HEADLAND.push({
   trail: { color: '#f2ebe4', size: 1, life: 1.3, rate: 24, up: 1, slip: true, at: [[.8, .25, 1.4], [-.8, .25, 1.4]] },
   build(k) {
     const w = [];
+    const H = k.model && k.model('car', { paint: '#1f8a8c' }); // the detailed Blender car, if the models loaded
+    if (H) {
+      k.group.add(H.body);
+      for (const x of [-.88, .88]) for (const z of [-1.4, 1.4]) { const g = new k.THREE.Group(), m = H.wheel.clone(); g.position.set(x, .34, z); g.front = z < 0; if (x < 0) m.rotation.y = Math.PI; g.add(m); k.group.add(g); w.push(g); }
+      return { w };
+    }
     k.box(1.86, .5, 4.3, '#1f8a8c', 0, .56, 0);
     k.box(1.7, .16, 1.3, '#17696b', 0, .88, -1.35);
     k.box(1.5, .5, 1.9, '#1a2326', 0, 1.06, .25);
